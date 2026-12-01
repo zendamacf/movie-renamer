@@ -8,15 +8,15 @@ license = { text = "MIT" }
 authors = [{ name = "Zachary Lang", email = "zach.d.lang@gmail.com" }]
 dependencies = [
   "typer>=0.27.3",
-  "filelock>=4.0.9",
+  "filelock>=4.2.6",
 ]
 
 [project.optional-dependencies]
 dev = [
   "ruff>=0.16.10",
-  "ty>=0.0.84",
+  "ty>=0.0.95",
   "pytest-cov>=7.1.0",
-  "pytest>=9.1.1",
+  "pytest>=9.2.0",
   "towncrier>=26.9.0",
 ]
 
