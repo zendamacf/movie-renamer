@@ -7,7 +7,7 @@ requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [{ name = "Zachary Lang", email = "zach.d.lang@gmail.com" }]
 dependencies = [
-  "typer>=0.27.2",
+  "typer>=0.27.3",
   "filelock>=4.2.6",
 ]
 
