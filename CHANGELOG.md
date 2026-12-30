@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 <!-- towncrier -->
+## 3.0.1 (2026-12-30)
+
+### Misc
+
+- Bump pytest from 9.1.1 to 9.2.0. (#87)
+- Bump ruff from 0.16.10 to 0.17.3. (#88)
+- Bump ty from 0.0.84 to 0.0.95. (#89)
+- Bump typer from 0.27.2 to 0.27.3. (#90)
+- Bump filelock from 4.0.9 to 4.2.6. (#91)
+
+
 ## 3.0.0 (2026-11-12)
 
 ### Features
