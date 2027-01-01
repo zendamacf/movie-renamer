@@ -14,7 +14,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "ruff>=0.17.6",
-  "ty>=0.0.95",
+  "ty>=1.0.0",
   "pytest-cov>=7.1.0",
   "pytest>=9.2.0",
   "towncrier>=26.9.0",
