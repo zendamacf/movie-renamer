@@ -197,7 +197,7 @@ def test_id_tag_is_opt_in_and_id_stays_in_metadata(tmp_path: Path, monkeypatch) 
 	def target(extra: list[str]) -> tuple[str, int]:
 		result = CliRunner().invoke(app, [*args, *extra])
 		assert result.exit_code == 0, result.output
-		dest = re.search(r'-> (.+)$', result.output, re.MULTILINE)
+		dest = re.search(r'-> (.+?\.mkv)', result.output, re.MULTILINE)
 		tmdb_id = re.search(r'tmdb_id=(\d+)', result.output)
 		assert dest and tmdb_id
 		return dest.group(1), int(tmdb_id.group(1))
@@ -289,3 +289,20 @@ def test_filename_only_prints_no_lookup_progress(tmp_path: Path, monkeypatch) ->
 
 	assert result.exit_code == 0, result.output
 	assert 'TMDb' not in result.stderr
+
+
+@pytest.mark.parametrize(
+	('results', 'marker'),
+	[([_result(652, 'Troy', '2004-05-14')], '[TMDb match]'), ([], '[no TMDb match]')],
+)
+def test_plan_marks_match_status(tmp_path: Path, monkeypatch, results: list, marker: str) -> None:
+	monkeypatch.chdir(tmp_path)
+	src, dst = _movie(tmp_path)
+	monkeypatch.setattr('movie_renamer.cli_plan.TmdbClient', lambda key: _client(results))
+
+	result = CliRunner().invoke(
+		app, ['--source-dir', str(src), '--target-dir', str(dst), '--tmdb-api-key', 'k'], input='n\n'
+	)
+
+	assert result.exit_code == 0, result.output
+	assert marker in result.output
