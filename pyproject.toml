@@ -1,10 +1,14 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "movie-renamer"
 version = "3.1.0"
 description = "Scan release-style movie folders and organise into Plex/Jellyfin-friendly layout."
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "MIT" }
+license = "MIT"
 authors = [{ name = "Zachary Lang", email = "zach.d.lang@gmail.com" }]
 dependencies = [
   "typer>=0.29.3",
