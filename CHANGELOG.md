@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 <!-- towncrier -->
+## 3.2.0 (2027-01-02)
+
+### Features
+
+- The plan now lists movies with no TMDb match in a separate section, and confirms when every movie matched.
+- When some movies have no TMDb match, the confirmation prompt lets you move only the matched movies (`y`) or all of them (`a`).
+
+
 ## 3.1.0 (2027-01-02)
 
 ### Features

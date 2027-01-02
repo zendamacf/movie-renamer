@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "movie-renamer"
-version = "3.1.0"
+version = "3.2.0"
 description = "Scan release-style movie folders and organise into Plex/Jellyfin-friendly layout."
 readme = "README.md"
 requires-python = ">=3.12"
