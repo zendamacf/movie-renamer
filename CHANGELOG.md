@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 <!-- towncrier -->
+## 3.1.0 (2027-01-02)
+
+### Features
+
+- Planned moves are now marked in colour to show whether each movie was matched on TMDb.
+
+### Misc
+
+- Bump typer from 0.27.3 to 0.29.3. (#92)
+- Bump filelock from 4.2.6 to 4.3.2. (#93)
+- Bump ty from 0.0.95 to 1.0.0. (#94)
+- Bump ruff from 0.17.3 to 0.17.6. (#95)
+
+
 ## 3.0.1 (2026-12-30)
 
 ### Misc
