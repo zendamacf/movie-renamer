@@ -116,7 +116,13 @@ def run_plan_and_apply(
 		else:
 			action_label = label(a.action.upper(), color='white')
 		dest = _display_target(a.target, target_dir)
-		typer.echo(f'- {action_label} {src_name} -> {dest}')
+		match_label = ''
+		if resolver is not None and a.metadata is not None:
+			if a.metadata.tmdb_id is None:
+				match_label = ' ' + label('[no TMDb match]', color='yellow')
+			else:
+				match_label = ' ' + label('[TMDb match]', color='green')
+		typer.echo(f'- {action_label} {src_name} -> {dest}{match_label}')
 		if verbose and a.metadata is not None:
 			m = a.metadata
 			typer.echo(f'  metadata: title={m.title!r} year={m.year} edition={m.edition!r} tmdb_id={m.tmdb_id}')

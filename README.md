@@ -61,6 +61,8 @@ Titles, years and IDs come from [TMDb](https://www.themoviedb.org/) by default. 
 - optionally adds a TMDb ID tag so Plex, Jellyfin and Emby match the movie (off by default; enable with `"id_tag": true` in `config.json` or `--id-tag`): `Movie Title (2020) {tmdb-123}` (plex) or `Movie Title (2020) [tmdbid-123]` (jellyfin, emby). The kodi preset has no ID tag. Without the tag, titles and years are still corrected;
 - asks you to choose when there is more than one plausible match (option `0` keeps the name parsed from the filename).
 
+Each planned move is marked `[TMDb match]` (green) or `[no TMDb match]` (yellow). Unmatched movies are still moved, using the name parsed from the release.
+
 An API key is required. Get a free v3 key from your TMDb account and set `tmdb_api_key` in `config.json` (or use the `TMDB_API_KEY` environment variable or `--tmdb-api-key`). If TMDb cannot be reached the run stops before anything is moved.
 
 To skip TMDb entirely (no API key, no network), set `"filename_only": true` in `config.json` (or pass `--filename-only`). Titles and years are then parsed from the release name alone and no ID tag is added.
