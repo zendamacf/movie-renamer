@@ -61,7 +61,7 @@ Titles, years and IDs come from [TMDb](https://www.themoviedb.org/) by default. 
 - optionally adds a TMDb ID tag so Plex, Jellyfin and Emby match the movie (off by default; enable with `"id_tag": true` in `config.json` or `--id-tag`): `Movie Title (2020) {tmdb-123}` (plex) or `Movie Title (2020) [tmdbid-123]` (jellyfin, emby). The kodi preset has no ID tag. Without the tag, titles and years are still corrected;
 - asks you to choose when there is more than one plausible match (option `0` keeps the name parsed from the filename).
 
-Each planned move is marked `[TMDb match]` (green) or `[no TMDb match]` (yellow). Unmatched movies are still moved, using the name parsed from the release.
+If any movie has no TMDb match, the plan lists matched moves under `Matched on TMDb:` and the rest afterwards under `No TMDb match`, labelled `MOVE?`. Unmatched movies use the name parsed from the release. If everything matched, the plan says `All movies matched on TMDb.`
 
 An API key is required. Get a free v3 key from your TMDb account and set `tmdb_api_key` in `config.json` (or use the `TMDB_API_KEY` environment variable or `--tmdb-api-key`). If TMDb cannot be reached the run stops before anything is moved.
 
@@ -75,7 +75,7 @@ Editions such as `Director's Cut` always come from the file name.
 
 ## Plan output
 
-The CLI prints planned moves, then expanded skip lines for other files under each movie folder (subtitles that were not moved, nested paths when `--recursive` is off, and so on). A summary line follows. With `--dryrun` the run ends there; otherwise you are asked `Apply these changes? [y/N]` and the moves only happen on `y`:
+The CLI prints planned moves, then expanded skip lines for other files under each movie folder (subtitles that were not moved, nested paths when `--recursive` is off, and so on). A summary line follows. With `--dryrun` the run ends there; otherwise you are asked `Apply these changes? [y/N]` and the moves only happen on `y`. If any movie had no TMDb match, the prompt is `[y/a/N]` instead: `y` moves only the matched movies, `a` moves all of them, and the default is still no:
 
 ```text
 Planned operations (move):
@@ -94,7 +94,7 @@ Coloured `MOVE` / `SKIP` labels appear in a real terminal; the structure above i
 
 ## Safety
 
-- **Confirmation required** — the plan is always shown first and nothing is moved unless you answer `y` (default is no). `--dryrun` never moves anything.
+- **Confirmation required** — the plan is always shown first and nothing is moved unless you answer `y` or `a` (default is no). `--dryrun` never moves anything.
 - **Move-only** — reorganisation uses moves, not copies (faster and avoids doubling disk use).
 - **No overwrites** — if a destination file already exists, that operation is skipped with a warning.
 
