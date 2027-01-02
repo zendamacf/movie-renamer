@@ -293,7 +293,10 @@ def test_filename_only_prints_no_lookup_progress(tmp_path: Path, monkeypatch) ->
 
 @pytest.mark.parametrize(
 	('results', 'marker'),
-	[([_result(652, 'Troy', '2004-05-14')], '[TMDb match]'), ([], '[no TMDb match]')],
+	[
+		([_result(652, 'Troy', '2004-05-14')], 'All movies matched on TMDb.'),
+		([], 'No TMDb match (only moved if you choose "a"):'),
+	],
 )
 def test_plan_marks_match_status(tmp_path: Path, monkeypatch, results: list, marker: str) -> None:
 	monkeypatch.chdir(tmp_path)
@@ -306,3 +309,60 @@ def test_plan_marks_match_status(tmp_path: Path, monkeypatch, results: list, mar
 
 	assert result.exit_code == 0, result.output
 	assert marker in result.output
+
+
+@pytest.mark.parametrize(
+	('answer', 'matched_moved', 'unmatched_moved'),
+	[('y\n', True, False), ('a\n', True, True), ('\n', False, False), ('x\nn\n', False, False)],
+)
+def test_prompt_with_non_matches(
+	tmp_path: Path, monkeypatch, answer: str, matched_moved: bool, unmatched_moved: bool
+) -> None:
+	monkeypatch.chdir(tmp_path)
+	monkeypatch.setenv('XDG_STATE_HOME', str(tmp_path / 'state'))
+	monkeypatch.setenv('XDG_DATA_HOME', str(tmp_path / 'data'))
+	src, dst = _movie(tmp_path)
+	# Nested inside the matched folder, so removing that folder would take this movie with it.
+	unmatched = next(src.iterdir()) / 'Obscure.1990'
+	unmatched.mkdir()
+	(unmatched / 'Obscure.1990.mkv').write_bytes(b'x')
+
+	class Client:
+		def search(self, title: str) -> list:
+			return [TmdbMatch(id=652, title='Troy', year=2004)] if title == 'Troy' else []
+
+	monkeypatch.setattr('movie_renamer.cli_plan.TmdbClient', lambda key: Client())
+	args = ['--source-dir', str(src), '--target-dir', str(dst), '--tmdb-api-key', 'k', '--recursive']
+
+	result = CliRunner().invoke(app, args, input=answer)
+
+	assert result.exit_code == 0, result.output
+	assert '[y/a/N]' in result.output
+	matched_at = result.output.index('Matched on TMDb:')
+	unmatched_at = result.output.index('No TMDb match (only')
+	assert matched_at < result.output.index('- MOVE Troy') < unmatched_at < result.output.index('- MOVE? Obscure')
+	assert 'MATCHED=1 UNMATCHED=1' in result.output
+	assert (dst / 'Troy (2004)').exists() == matched_moved
+	assert (dst / 'Obscure (1990)').exists() == unmatched_moved
+	assert (unmatched / 'Obscure.1990.mkv').exists() != unmatched_moved
+
+
+def test_no_all_matched_line_when_a_movie_is_unidentified(tmp_path: Path, monkeypatch) -> None:
+	monkeypatch.chdir(tmp_path)
+	src, dst = _movie(tmp_path)
+	(src / 'Mystery Film').mkdir()
+	(src / 'Mystery Film' / 'Mystery Film.mkv').write_bytes(b'x')
+
+	class Client:
+		def search(self, title: str) -> list:
+			return [TmdbMatch(id=652, title='Troy', year=2004)] if title == 'Troy' else []
+
+	monkeypatch.setattr('movie_renamer.cli_plan.TmdbClient', lambda key: Client())
+
+	result = CliRunner().invoke(
+		app, ['--source-dir', str(src), '--target-dir', str(dst), '--tmdb-api-key', 'k', '--dryrun']
+	)
+
+	assert result.exit_code == 0, result.output
+	assert '- SKIP Mystery Film/Mystery Film.mkv' in result.output
+	assert 'All movies matched' not in result.output

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import typer
@@ -38,6 +38,30 @@ def _choose_match(query: str, candidates: list[TmdbMatch]) -> TmdbMatch | None:
 		if 0 <= choice <= len(candidates):
 			return candidates[choice - 1] if choice else None
 		typer.echo(f'Enter a number between 0 and {len(candidates)}.')
+
+
+def _is_unmatched_move(action: PlannedAction) -> bool:
+	return action.action == 'move' and action.metadata is not None and action.metadata.tmdb_id is None
+
+
+def _print_moves(moves: list[PlannedAction], target_dir: Path, action_label: str, *, verbose: bool) -> None:
+	for a in moves:
+		src_name = a.source.name if a.source else ''
+		typer.echo(f'- {action_label} {src_name} -> {_display_target(a.target, target_dir)}')
+		if verbose and a.metadata is not None:
+			m = a.metadata
+			typer.echo(f'  metadata: title={m.title!r} year={m.year} edition={m.edition!r} tmdb_id={m.tmdb_id}')
+
+
+def _prompt_matches_or_all() -> str:
+	typer.echo('Some movies had no TMDb match: y = move matches only, a = move all, N = cancel.')
+	choices = {'y': 'matches', 'yes': 'matches', 'a': 'all', 'all': 'all', 'n': 'cancel', 'no': 'cancel'}
+	while True:
+		answer = typer.prompt('Apply these changes? [y/a/N]', default='n', show_default=False)
+		choice = choices.get(answer.strip().lower())
+		if choice:
+			return choice
+		typer.echo('Enter y, a or n.')
 
 
 def _build_resolver(
@@ -104,48 +128,58 @@ def run_plan_and_apply(
 	for a in actions:
 		counts[a.action] = counts.get(a.action, 0) + 1
 
+	unmatched = [a for a in actions if resolver is not None and _is_unmatched_move(a)]
+	matched = [a for a in actions if a.action == 'move' and a not in unmatched]
+
 	typer.echo('Planned operations (move):')
 	typer.echo(f'Target directory: {target_dir}')
-	for a in actions:
-		src_name = a.source.name if a.source else ''
-		if a.action == 'skip':
-			continue
-
-		if a.action == 'move':
-			action_label = label('MOVE', color='blue')
-		else:
-			action_label = label(a.action.upper(), color='white')
-		dest = _display_target(a.target, target_dir)
-		match_label = ''
-		if resolver is not None and a.metadata is not None:
-			if a.metadata.tmdb_id is None:
-				match_label = ' ' + label('[no TMDb match]', color='yellow')
-			else:
-				match_label = ' ' + label('[TMDb match]', color='green')
-		typer.echo(f'- {action_label} {src_name} -> {dest}{match_label}')
-		if verbose and a.metadata is not None:
-			m = a.metadata
-			typer.echo(f'  metadata: title={m.title!r} year={m.year} edition={m.edition!r} tmdb_id={m.tmdb_id}')
+	if unmatched:
+		if matched:
+			typer.echo('')
+			typer.echo(label('Matched on TMDb:', color='green'))
+			_print_moves(matched, target_dir, label('MOVE', color='blue'), verbose=verbose)
+		typer.echo('')
+		hint = '' if dryrun else ' (only moved if you choose "a")'
+		typer.echo(label(f'No TMDb match{hint}:', color='orange'))
+		_print_moves(unmatched, target_dir, label('MOVE?', color='orange'), verbose=verbose)
+	else:
+		_print_moves(matched, target_dir, label('MOVE', color='blue'), verbose=verbose)
+		# A skip without a source is a movie that could be neither matched nor parsed.
+		unidentified = any(a.action == 'skip' and a.source is None for a in actions)
+		if resolver is not None and matched and not unidentified:
+			typer.echo(label('All movies matched on TMDb.', color='green'))
 
 	typer.echo('')
 
 	misc_count = _print_skip_logging(source_dir, folder_scans, actions)
 	misc_suffix = f' MISC={misc_count}' if misc_count else ''
+	stage = 'dry-run' if dryrun else 'planned'
+	moves = f'MATCHED={len(matched)} UNMATCHED={len(unmatched)}' if unmatched else f'MOVE={counts["move"]}'
+	typer.echo(f'Summary ({stage}): {moves} SKIP={counts["skip"]}{misc_suffix} ({VIDEO_EXT_HINT})')
 	if dryrun:
-		typer.echo(f'Summary (dry-run): MOVE={counts["move"]} SKIP={counts["skip"]}{misc_suffix} ({VIDEO_EXT_HINT})')
 		return
 
-	typer.echo(f'Summary (planned): MOVE={counts["move"]} SKIP={counts["skip"]}{misc_suffix} ({VIDEO_EXT_HINT})')
 	if counts['move'] == 0:
 		typer.echo('Nothing to move.')
 		return
 
-	if not typer.confirm('Apply these changes?', default=False):
+	held_back: list[Path] = []
+	if unmatched:
+		choice = _prompt_matches_or_all()
+		if choice == 'matches':
+			held_back = [a.source for a in unmatched if a.source is not None]
+			actions = [replace(a, action='skip', target=None) if a in unmatched else a for a in actions]
+			if len(unmatched) == counts['move']:
+				typer.echo('No matched movies to move. No changes were made.')
+				return
+	else:
+		choice = 'matches' if typer.confirm('Apply these changes?', default=False) else 'cancel'
+	if choice == 'cancel':
 		typer.echo('Cancelled. No changes were made.')
 		return
 
 	typer.echo('Applying planned operations...')
-	result = _apply_actions(source_dir, target_dir, actions, folder_scans, verbose=verbose)
+	result = _apply_actions(source_dir, target_dir, actions, folder_scans, held_back=held_back, verbose=verbose)
 	summary = result.summary
 	typer.echo(f'Summary (executed): MOVE={summary.moves} SKIP={summary.skips} ERRORS={summary.errors}')
 	if result.batch is not None:
@@ -170,6 +204,7 @@ def _apply_actions(
 	actions: list[PlannedAction],
 	folder_scans: list[FolderScan],
 	*,
+	held_back: list[Path],
 	verbose: bool,
 ) -> _ApplyResult:
 	from .cleanup import archive_and_remove_movie_folders, handled_movie_folders
@@ -182,7 +217,12 @@ def _apply_actions(
 
 	batch_status = 'completed' if summary.errors == 0 else 'partial'
 	batch_id = new_batch_id()
-	handled_folders = handled_movie_folders(source_dir, folder_scans, exec_result.executed)
+	# A folder holding an unmatched movie the user left behind must not be removed (e.g. nested with --recursive).
+	handled_folders = {
+		folder
+		for folder in handled_movie_folders(source_dir, folder_scans, exec_result.executed)
+		if not any(path.resolve().is_relative_to(folder) for path in held_back)
+	}
 	archived_files = archive_and_remove_movie_folders(
 		source_dir,
 		handled_folders,
